@@ -144,6 +144,6 @@ If this got your lights working, a ⭐ helps other Rampage owners find it.
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 <sub>This is an unofficial project, not affiliated with or endorsed by Rampage or SinoWealth.</sub>
