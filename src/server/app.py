@@ -3,10 +3,12 @@ HTTP server and REST API for the Rampage RGB controller.
 Standard library only.
 """
 import json
+import socket
 import time
 import logging
 import threading
 import urllib.parse
+import urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -21,18 +23,34 @@ logger = logging.getLogger("RampageRGB.Server")
 PROFILES_FILE = Path.home() / ".rampage_rgb_profiles.json"
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
+PORT_ATTEMPTS = 10
+
 _GLOBAL_HTTPD: Optional[ThreadingHTTPServer] = None
 
 DEFAULT_PROFILES = [
-    {"id": "rainbow_wave", "name": "Gökkuşağı Dalgası", "mode": "rainbow",
+    {"id": "rainbow_wave", "name": "Rainbow Wave", "mode": "rainbow",
      "brightness": 4, "speed": 2, "color": COLOR_RANDOM, "direction_left": False, "is_default": True},
-    {"id": "red_dragon", "name": "Kızıl Ejderha", "mode": "static",
+    {"id": "red_dragon", "name": "Red Dragon", "mode": "static",
      "brightness": 4, "speed": 0, "color": 0, "palette": {"0": "#FF0000"}, "is_default": True},
-    {"id": "retro_snake", "name": "Retro Yılan", "mode": "snake",
+    {"id": "retro_snake", "name": "Retro Snake", "mode": "snake",
      "brightness": 4, "speed": 3, "color": COLOR_RANDOM, "is_default": True},
-    {"id": "calm_breath", "name": "Sakin Nefes", "mode": "breathing",
+    {"id": "calm_breath", "name": "Calm Breath", "mode": "breathing",
      "brightness": 3, "speed": 1, "color": 0, "palette": {"0": "#00B4FF"}, "is_default": True},
 ]
+
+# English names for built-in profiles that older versions saved in Turkish.
+LEGACY_PROFILE_NAMES = {
+    **{p["id"]: p["name"] for p in DEFAULT_PROFILES},
+    "fps_competitive": "FPS Competitive",
+    "night_coding": "Night Coding",
+    "clean_office": "Office & Typing (White)",
+}
+
+
+def _with_english_name(profile: Dict[str, Any]) -> Dict[str, Any]:
+    if profile.get("is_default") and profile.get("id") in LEGACY_PROFILE_NAMES:
+        return {**profile, "name": LEGACY_PROFILE_NAMES[profile["id"]]}
+    return profile
 
 
 def load_profiles() -> List[Dict[str, Any]]:
@@ -42,9 +60,9 @@ def load_profiles() -> List[Dict[str, Any]]:
     try:
         with open(PROFILES_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, list) else list(DEFAULT_PROFILES)
+        return [_with_english_name(p) for p in data] if isinstance(data, list) else list(DEFAULT_PROFILES)
     except Exception as e:
-        logger.error(f"Profiller okunamadı: {e}")
+        logger.error(f"Could not read profiles: {e}")
         return list(DEFAULT_PROFILES)
 
 
@@ -56,7 +74,7 @@ def save_profiles(profiles: List[Dict[str, Any]]) -> bool:
         tmp.replace(PROFILES_FILE)
         return True
     except Exception as e:
-        logger.error(f"Profiller kaydedilemedi: {e}")
+        logger.error(f"Could not save profiles: {e}")
         return False
 
 
@@ -65,7 +83,7 @@ def _opt_level(body: Dict[str, Any], key: str) -> Optional[int]:
         return None
     v = int(body[key])
     if not 0 <= v <= MAX_LEVEL:
-        raise ValueError(f"{key} 0-{MAX_LEVEL} arasında olmalı")
+        raise ValueError(f"{key} must be between 0 and {MAX_LEVEL}")
     return v
 
 
@@ -76,7 +94,7 @@ def _palette_arg(value: Any) -> Optional[Dict[int, str]]:
         return {i: c for i, c in enumerate(value) if c}
     if isinstance(value, dict):
         return {int(k): v for k, v in value.items() if v}
-    raise ValueError("palette liste veya sözlük olmalı")
+    raise ValueError("palette must be a list or an object")
 
 
 NAMED_COLORS = {
@@ -95,21 +113,21 @@ def _color_arg(color: Any, palette: Any):
     if isinstance(color, (int, float)) or str(color).isdigit():
         value = int(color)
         if not 0 <= value <= COLOR_RANDOM:
-            raise ValueError("color 0-7 arasında olmalı")
+            raise ValueError("color must be between 0 and 7")
         return value, palette
     text = str(color).strip().lower()
     if text in ("random", "rainbow", "rastgele", "renkli"):
         return COLOR_RANDOM, palette
     hex_value = NAMED_COLORS.get(text, text if text.startswith("#") else None)
     if not hex_value:
-        raise ValueError(f"Bilinmeyen renk: {color}")
+        raise ValueError(f"Unknown colour: {color}")
     return 0, {**(palette or {}), 0: hex_value}
 
 
 def _mode_title(profile: Dict[str, Any]) -> str:
     mode = str(profile.get("mode", "")).lower()
     if mode in ("custom", "custom_preset"):
-        return f"Özel tuş profili {profile.get('profile') or profile.get('custom_preset') or 1}"
+        return f"Custom key profile {profile.get('profile') or profile.get('custom_preset') or 1}"
     try:
         return MODES[resolve_mode(mode)]["title"]
     except ValueError:
@@ -189,7 +207,7 @@ class RampageAPIHandler(SimpleHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         body = self._read_json_body()
         if body is None:
-            self._send_json({"success": False, "error": "Geçersiz JSON"}, 400)
+            self._send_json({"success": False, "error": "Invalid JSON"}, 400)
             return
 
         drv = get_driver()
@@ -212,24 +230,24 @@ class RampageAPIHandler(SimpleHTTPRequestHandler):
             elif path == "/api/profiles/apply":
                 target = next((p for p in load_profiles() if p.get("id") == body.get("id")), None)
                 if not target:
-                    self._send_json({"success": False, "error": "Profil bulunamadı"}, 404)
+                    self._send_json({"success": False, "error": "Profile not found"}, 404)
                 else:
                     self._result(apply_settings(target))
             elif path == "/api/server/shutdown":
                 self._send_json({"success": True})
                 threading.Thread(target=_shutdown_soon, daemon=True).start()
             else:
-                self._send_json({"success": False, "error": "Bulunamadı"}, 404)
+                self._send_json({"success": False, "error": "Not found"}, 404)
         except ValueError as e:
             self._send_json({"success": False, "error": str(e)}, 400)
         except Exception as e:  # keep the server alive no matter what
-            logger.exception("İstek işlenemedi")
-            self._send_json({"success": False, "error": f"Beklenmeyen hata: {e}"}, 500)
+            logger.exception("Request failed")
+            self._send_json({"success": False, "error": f"Unexpected error: {e}"}, 500)
 
     def _save_profile(self, body: Dict[str, Any]):
         name = str(body.get("name", "")).strip()
         if not name:
-            raise ValueError("Profil adı boş olamaz")
+            raise ValueError("Profile name cannot be empty")
         mode_id = resolve_mode(body.get("mode"))
         profile = {
             "id": body.get("id") or f"profile_{int(time.time() * 1000)}",
@@ -255,13 +273,13 @@ class RampageAPIHandler(SimpleHTTPRequestHandler):
     def do_DELETE(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path != "/api/profiles":
-            self._send_json({"success": False, "error": "Bulunamadı"}, 404)
+            self._send_json({"success": False, "error": "Not found"}, 404)
             return
         profile_id = urllib.parse.parse_qs(parsed.query).get("id", [None])[0]
         profiles = load_profiles()
         filtered = [p for p in profiles if p.get("id") != profile_id]
         if len(filtered) == len(profiles):
-            self._send_json({"success": False, "error": "Profil bulunamadı"}, 404)
+            self._send_json({"success": False, "error": "Profile not found"}, 404)
             return
         save_profiles(filtered)
         self._send_json({"success": True, "profiles": filtered})
@@ -276,23 +294,53 @@ def _shutdown_soon():
         _GLOBAL_HTTPD.shutdown()
 
 
+def _probe_port(host: str, port: int) -> str:
+    """Return 'free', 'ours' (this app is already running there) or 'other'."""
+    target = "127.0.0.1" if host in ("", "0.0.0.0") else host
+    try:
+        socket.create_connection((target, port), timeout=1).close()
+    except OSError:
+        return "free"
+    try:
+        with urllib.request.urlopen(f"http://{target}:{port}/api/device/modes", timeout=2) as res:
+            data = json.loads(res.read().decode("utf-8"))
+        return "ours" if isinstance(data, dict) and "custom_profiles" in data else "other"
+    except Exception:
+        return "other"
+
+
 def run_server(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = False):
     global _GLOBAL_HTTPD
+    # Another program may own the port (even on a wildcard address, where binding
+    # 127.0.0.1 would still succeed), so check who answers before using it.
+    for candidate in range(port, min(port + PORT_ATTEMPTS, 65536)):
+        owner = _probe_port(host, candidate)
+        if owner == "ours":
+            url = f"http://{host}:{candidate}"
+            print(f"Rampage RGB is already running: {url}")
+            if open_browser:
+                import webbrowser
+                webbrowser.open(url)
+            return
+        if owner == "free":
+            break
+        print(f"Port {candidate} is used by another program, trying the next one.")
+    else:
+        print("No free port found. Choose one with --port.")
+        return
+    port = candidate
+
     ThreadingHTTPServer.allow_reuse_address = True
     try:
         httpd = ThreadingHTTPServer((host, port), RampageAPIHandler)
-    except OSError:
-        url = f"http://{host}:{port}"
-        print(f"Port {port} kullanımda; uygulama zaten açık olabilir: {url}")
-        if open_browser:
-            import webbrowser
-            webbrowser.open(url)
+    except OSError as e:
+        print(f"Could not start the server on {host}:{port}: {e}")
         return
     _GLOBAL_HTTPD = httpd
 
     url = f"http://{host}:{port}"
-    print(f"🚀 Rampage RGB arayüzü: {url}")
-    print("Durdurmak için arayüzdeki 'Kapat' düğmesini veya Ctrl+C'yi kullanın.")
+    print(f"🚀 Rampage RGB is running at {url}")
+    print("Press Ctrl+C or use the Quit button in the app to stop it.")
     get_driver()  # connect early so the first page load is fast
 
     if open_browser:
@@ -306,7 +354,7 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = F
     finally:
         httpd.server_close()
         get_driver().close()
-        print("\nSunucu kapatıldı. Klavyenin ışık ayarları klavyede kayıtlı kalır.")
+        print("\nServer stopped. Your lighting settings stay saved on the keyboard.")
 
 
 if __name__ == "__main__":

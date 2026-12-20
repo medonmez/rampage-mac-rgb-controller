@@ -70,25 +70,25 @@ CUSTOM_PROFILES = 5
 
 MAX_LEVEL = 4             # speed and brightness are 0..4
 
-# id: (key, Turkish title, short description, flags)
+# id: (key, title, short description, flags)
 # flags: s = speed, c = colour selectable, d = direction, r = reacts to key presses,
 #        x = listed by OpenRGB but shows nothing on the Rampage keyboard (hidden)
 _MODE_TABLE = [
-    (0, "off", "Kapalı", "Tüm LED'ler sönük", ""),
-    (1, "color_cycle", "Renk Döngüsü", "Tüm klavye renkten renge geçer", "s"),
-    (2, "breathing", "Nefes", "Yavaşça yanıp sönen ışık", "sc"),
-    (3, "static", "Sabit Renk", "Tek renk, sabit ışık", "c"),
-    (4, "ripples", "Dalgacıklar", "Basılan tuştan halkalar yayılır", "scrx"),
-    (5, "reaction", "Tepki", "Basılan tuş yanıp söner", "scr"),
-    (6, "flash_away", "Kaybolan Işık", "Basılan tuştan ışık yayılıp kaybolur", "scrx"),
-    (7, "sine_wave", "Sinüs Dalgası", "Klavye boyunca dalgalanan ışık", "sc"),
-    (8, "raindrops", "Yağmur Damlaları", "Rastgele parlayan damlalar", "sc"),
-    (9, "rainbow", "Gökkuşağı Dalgası", "Klavye boyunca akan spektrum", "sd"),
-    (10, "rainbow_wheel", "Gökkuşağı Çarkı", "Merkez etrafında dönen spektrum", "sd"),
-    (11, "adorn", "Süsleme", "Hareketli renk deseni", "s"),
-    (12, "stars", "Yıldız Pırıltısı", "Rastgele parlayan tuşlar", "sc"),
-    (13, "shadow", "Gölge", "Basılan tuş söner, sonra geri gelir", "scr"),
-    (14, "snake", "Retro Yılan", "Tuşlar üzerinde gezen yılan", "sc"),
+    (0, "off", "Off", "All LEDs off", ""),
+    (1, "color_cycle", "Colour Cycle", "The whole keyboard fades between colours", "s"),
+    (2, "breathing", "Breathing", "Light slowly fades in and out", "sc"),
+    (3, "static", "Static", "One steady colour", "c"),
+    (4, "ripples", "Ripples", "Rings spread from the pressed key", "scrx"),
+    (5, "reaction", "Reaction", "Pressed keys light up and fade", "scr"),
+    (6, "flash_away", "Flash Away", "Light spreads from the pressed key and fades", "scrx"),
+    (7, "sine_wave", "Sine Wave", "Light ripples across the keyboard", "sc"),
+    (8, "raindrops", "Raindrops", "Drops light up at random", "sc"),
+    (9, "rainbow", "Rainbow Wave", "A spectrum flows across the keyboard", "sd"),
+    (10, "rainbow_wheel", "Rainbow Wheel", "A spectrum spins around the centre", "sd"),
+    (11, "adorn", "Adorn", "A moving colour pattern", "s"),
+    (12, "stars", "Stars", "Keys twinkle at random", "sc"),
+    (13, "shadow", "Shadow", "Pressed keys go dark, then come back", "scr"),
+    (14, "snake", "Snake", "A snake travels over the keys", "sc"),
 ]
 
 MODES: Dict[int, Dict[str, Any]] = {
@@ -126,7 +126,7 @@ _TEMPLATE_CACHE: Dict[str, List[List[int]]] = {}
 def resolve_mode(mode: Union[int, str, None]) -> int:
     """Map a mode id or name to a valid mode id (raises ValueError)."""
     if mode is None:
-        raise ValueError("Mod belirtilmedi")
+        raise ValueError("No mode given")
     if isinstance(mode, str):
         text = mode.strip().lower()
         if text.isdigit():
@@ -134,10 +134,10 @@ def resolve_mode(mode: Union[int, str, None]) -> int:
         elif text in MODE_BY_NAME:
             return MODE_BY_NAME[text]
         else:
-            raise ValueError(f"Bilinmeyen mod: {mode}")
+            raise ValueError(f"Unknown mode: {mode}")
     mid = int(mode)
     if mid not in MODES:
-        raise ValueError(f"Geçersiz mod numarası: {mid}")
+        raise ValueError(f"Invalid mode number: {mid}")
     return mid
 
 
@@ -154,7 +154,7 @@ def parse_hex_color(value: str) -> Tuple[int, int, int]:
     if len(text) == 3:
         text = "".join(c * 2 for c in text)
     if len(text) != 6:
-        raise ValueError(f"Geçersiz renk: {value}")
+        raise ValueError(f"Invalid colour: {value}")
     return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
 
 
@@ -294,7 +294,7 @@ def is_custom(config: bytes) -> bool:
 def build_custom_page(base: bytes, profile: int, page_desc: Tuple[int, int, int] = PAGE_CONFIG) -> bytearray:
     """Switch to the keyboard's stored per-key custom profile ``profile`` (0..4)."""
     if not 0 <= profile < CUSTOM_PROFILES:
-        raise ValueError(f"Özel profil 1-{CUSTOM_PROFILES} arasında olmalı")
+        raise ValueError(f"Custom profile must be between 1 and {CUSTOM_PROFILES}")
     page = bytearray(base)
     page[0:6] = bytes([REPORT_ID_DATA, page_desc[0], page_desc[1], 0, page_desc[2], 0])
     page[IDX_PER_KEY] = 1
@@ -330,7 +330,7 @@ def build_colors_page(
     for preset, value in palette.items():
         preset = int(preset)
         if not 0 <= preset < COLORS_PER_MODE:
-            raise ValueError(f"Geçersiz renk yuvası: {preset}")
+            raise ValueError(f"Invalid colour slot: {preset}")
         r, g, b = parse_hex_color(value)
         o = _color_offset(mode_id, preset)
         page[o], page[o + 1], page[o + 2] = b, g, r  # firmware order is B, G, R
@@ -347,7 +347,7 @@ def describe_state(config: bytes, colors: bytes) -> Dict[str, Any]:
     return {
         "mode": MODE_CUSTOM if per_key else mode_id,
         "mode_name": "custom" if per_key else info["name"],
-        "mode_title": f"Özel tuş profili {custom_preset}" if per_key else info["title"],
+        "mode_title": f"Custom key profile {custom_preset}" if per_key else info["title"],
         "per_key": per_key,
         "custom_preset": custom_preset,
         **settings,

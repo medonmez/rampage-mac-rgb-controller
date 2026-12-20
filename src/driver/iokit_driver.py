@@ -31,7 +31,7 @@ try:
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
     )
 except Exception as e:  # pragma: no cover - non-macOS
-    logger.error(f"IOKit/CoreFoundation yüklenemedi: {e}")
+    logger.error(f"Could not load IOKit/CoreFoundation: {e}")
     IOKit = None
     CoreFoundation = None
 
@@ -108,10 +108,10 @@ def _get_int_property(dev: int, prop_name: str) -> Optional[int]:
 SETTINGS_FILE = Path.home() / ".rampage_rgb_settings.json"
 
 PERMISSION_HELP = (
-    "macOS bu uygulamanın klavyeye erişmesine izin vermiyor. "
-    "Sistem Ayarları → Gizlilik ve Güvenlik → Giriş İzleme (Input Monitoring) "
-    "bölümünde uygulamayı başlattığınız Terminal'i (veya Python'u) açın, "
-    "sonra uygulamayı yeniden başlatın."
+    "macOS is blocking this app from accessing the keyboard. "
+    "Open System Settings → Privacy & Security → Input Monitoring, "
+    "turn on the terminal app (or Python) you started this from, "
+    "then start the app again."
 )
 
 
@@ -158,13 +158,13 @@ class RampageKeyboardDriver:
         with self._lock:
             self._last_attempt = time.time()
             if not IOKit or not CoreFoundation:
-                self._set_error("unsupported", "Bu uygulama yalnızca macOS üzerinde çalışır.")
+                self._set_error("unsupported", "This app only runs on macOS.")
                 return False
 
             self._close_internal()
             self._manager = IOKit.IOHIDManagerCreate(None, 0)
             if not self._manager:
-                self._set_error("iokit", "IOHIDManager oluşturulamadı.")
+                self._set_error("iokit", "Could not create IOHIDManager.")
                 return False
             IOKit.IOHIDManagerSetDeviceMatching(self._manager, None)
 
@@ -186,7 +186,7 @@ class RampageKeyboardDriver:
 
             self._found = target is not None
             if not target:
-                self._set_error("not_found", "Rampage klavye (258A:0016) bulunamadı. USB kablosunu kontrol edin.")
+                self._set_error("not_found", "Rampage keyboard (258A:0016) not found. Check the USB cable.")
                 return False
 
             res = _u32(IOKit.IOHIDDeviceOpen(target, kIOHIDOptionsTypeNone))
@@ -195,16 +195,16 @@ class RampageKeyboardDriver:
                 if res == kIOReturnNotPermitted:
                     self._set_error("permission", PERMISSION_HELP)
                 elif res == kIOReturnExclusiveAccess:
-                    self._set_error("busy", "Klavye başka bir uygulama tarafından kullanılıyor (ör. üretici yazılımı). Onu kapatıp tekrar deneyin.")
+                    self._set_error("busy", "Another app is using the keyboard (for example the vendor software). Quit it and try again.")
                 else:
-                    self._set_error("open_failed", f"Klavye açılamadı (IOKit 0x{res:08X}).")
+                    self._set_error("open_failed", f"Could not open the keyboard (IOKit 0x{res:08X}).")
                 return False
 
             self._device = target
             self._connected = True
             self.error = None
             self.error_code = None
-            logger.info("Rampage aydınlatma arayüzüne bağlanıldı.")
+            logger.info("Connected to the Rampage lighting interface.")
             self.readback_supported = None  # probe again on every (re)connect
             self._initialized.clear()
             self._sync_from_device()
@@ -242,7 +242,7 @@ class RampageKeyboardDriver:
 
     def _ensure_connected(self):
         if not self.is_connected() and not self.connect():
-            raise DeviceError(self.error or "Klavye bağlı değil.")
+            raise DeviceError(self.error or "Keyboard not connected.")
 
     # ------------------------------------------------------------------
     # Low-level reports
@@ -273,8 +273,8 @@ class RampageKeyboardDriver:
             return
         if res in (kIOReturnNoDevice, kIOReturnNotOpen):
             self._close_internal()
-            self._set_error("not_found", "Klavye bağlantısı koptu.")
-        raise DeviceError(f"Klavyeye yazılamadı (IOKit 0x{res:08X}).")
+            self._set_error("not_found", "The keyboard was disconnected.")
+        raise DeviceError(f"Could not write to the keyboard (IOKit 0x{res:08X}).")
 
     def _read_page(self, page) -> Optional[bytearray]:
         if self.readback_supported is False:
@@ -305,7 +305,7 @@ class RampageKeyboardDriver:
         if config is None:
             if self.readback_supported is None:
                 self.readback_supported = False
-                logger.info("Klavye okuma desteklemiyor; doğrulama yapılamayacak.")
+                logger.info("The keyboard does not support reading; changes cannot be verified.")
             return False
         self.readback_supported = True
         self._config = config
@@ -337,13 +337,13 @@ class RampageKeyboardDriver:
                 "protocol_confirmed": self.variant_confirmed,
             }), encoding="utf-8")
         except Exception as e:
-            logger.warning(f"Ayarlar kaydedilemedi: {e}")
+            logger.warning(f"Could not save settings: {e}")
 
     def set_variant(self, variant: Optional[str]):
         """Force a protocol variant (None = detect automatically)."""
         with self._lock:
             if variant is not None and variant not in P.VARIANTS:
-                raise ValueError(f"Bilinmeyen protokol: {variant}")
+                raise ValueError(f"Unknown protocol: {variant}")
             self.variant = variant
             self.variant_confirmed = False
             self._initialized.clear()
@@ -438,17 +438,17 @@ class RampageKeyboardDriver:
             readback = self._read_config(variant)
             if self._is_applied(readback, config, mode_id):
                 if self.variant != variant or not self.variant_confirmed:
-                    logger.info(f"Çalışan protokol bulundu: {variant}")
+                    logger.info(f"Found working protocol: {variant}")
                     self.variant, self.variant_confirmed = variant, True
                     self._save_settings()
                 self._commit(mode_id, readback, colors)
                 return {"success": True, "verified": True, "error": None, "protocol": variant}
-            logger.warning(f"Protokol '{variant}' ile yazılan ayar klavyede görünmüyor.")
+            logger.warning(f"Settings written with protocol '{variant}' did not show up on the keyboard.")
 
         return {
             "success": False,
             "verified": False,
-            "error": "Klavye komutu kabul etmedi (geri okumada değişiklik yok).",
+            "error": "The keyboard did not accept the command (no change when read back).",
         }
 
     def _commit(self, mode_id, config, colors):
@@ -497,7 +497,7 @@ class RampageKeyboardDriver:
                 "error": self.error,
                 "error_code": self.error_code,
                 "device": {
-                    "name": "Rampage (SinoWealth) Mekanik Klavye",
+                    "name": "Rampage (SinoWealth) Mechanical Keyboard",
                     "vendor_id": f"0x{P.VID:04x}",
                     "product_id": f"0x{P.PID:04x}",
                     "platform": sys.platform,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,29 +20,29 @@
 
       <div class="topbar-actions">
         <div id="status-pill" class="pill pill-wait" role="status" aria-live="polite">
-          <span class="dot"></span><span id="status-text">Klavye aranıyor…</span>
+          <span class="dot"></span><span id="status-text">Looking for keyboard…</span>
         </div>
-        <button id="btn-power" class="btn btn-power" aria-pressed="true" title="Işıkları aç / kapat">
+        <button id="btn-power" class="btn btn-power" aria-pressed="true" title="Turn the lights on / off">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>
-          <span id="power-label">Açık</span>
+          <span id="power-label">On</span>
         </button>
-        <button id="btn-quit" class="btn btn-ghost" title="Sunucuyu kapatır; klavye son ayarda kalır">Kapat</button>
+        <button id="btn-quit" class="btn btn-ghost" title="Stops the app; the keyboard keeps its current lighting">Quit</button>
       </div>
     </header>
 
     <div id="banner" class="banner" hidden>
       <div>
-        <strong id="banner-title">Klavyeye ulaşılamıyor</strong>
+        <strong id="banner-title">Can't reach the keyboard</strong>
         <p id="banner-text"></p>
       </div>
-      <button id="btn-retry" class="btn btn-ghost">Tekrar dene</button>
+      <button id="btn-retry" class="btn btn-ghost">Try again</button>
     </div>
 
     <section class="panel preview">
       <div class="panel-head">
         <div>
-          <h2 id="preview-title">Önizleme</h2>
-          <p class="muted small">Klavyedeki efektin yaklaşık canlı simülasyonu. Tuşa basarak tepki efektlerini deneyebilirsiniz.</p>
+          <h2 id="preview-title">Preview</h2>
+          <p class="muted small">An approximate live simulation of the effect on your keyboard. Press a key to try the reactive effects.</p>
         </div>
         <span id="sync-note" class="chip"></span>
       </div>
@@ -54,59 +54,59 @@
     <div class="layout">
       <section class="panel">
         <div class="panel-head">
-          <h2>Efektler</h2>
+          <h2>Effects</h2>
           <span class="chip" id="mode-count"></span>
         </div>
-        <div class="modes" id="modes" role="radiogroup" aria-label="Aydınlatma efekti"></div>
+        <div class="modes" id="modes" role="radiogroup" aria-label="Lighting effect"></div>
       </section>
 
       <div class="side">
         <section class="panel settings">
           <div class="panel-head">
             <div>
-              <h2 id="settings-title">Ayarlar</h2>
+              <h2 id="settings-title">Settings</h2>
               <p class="muted small" id="settings-desc"></p>
             </div>
             <span id="apply-state" class="apply-state" aria-live="polite"></span>
           </div>
 
           <div class="field" id="field-brightness">
-            <div class="field-label"><span>Parlaklık</span><span class="val" id="brightness-val"></span></div>
-            <div class="seg" id="seg-brightness" role="radiogroup" aria-label="Parlaklık"></div>
+            <div class="field-label"><span>Brightness</span><span class="val" id="brightness-val"></span></div>
+            <div class="seg" id="seg-brightness" role="radiogroup" aria-label="Brightness"></div>
           </div>
 
           <div class="field" id="field-speed">
-            <div class="field-label"><span>Hız</span><span class="val" id="speed-val"></span></div>
-            <div class="seg" id="seg-speed" role="radiogroup" aria-label="Hız"></div>
+            <div class="field-label"><span>Speed</span><span class="val" id="speed-val"></span></div>
+            <div class="seg" id="seg-speed" role="radiogroup" aria-label="Speed"></div>
           </div>
 
           <div class="field" id="field-direction">
-            <div class="field-label"><span>Yön</span></div>
-            <div class="seg seg-2" id="seg-direction" role="radiogroup" aria-label="Yön">
-              <button data-v="0" role="radio">→ Sağa</button>
-              <button data-v="1" role="radio">← Sola</button>
+            <div class="field-label"><span>Direction</span></div>
+            <div class="seg seg-2" id="seg-direction" role="radiogroup" aria-label="Direction">
+              <button data-v="0" role="radio">→ Right</button>
+              <button data-v="1" role="radio">← Left</button>
             </div>
           </div>
 
           <div class="field" id="field-color">
-            <div class="field-label"><span>Renk</span><span class="val" id="color-val"></span></div>
-            <div class="swatches" id="swatches" role="radiogroup" aria-label="Renk"></div>
+            <div class="field-label"><span>Colour</span><span class="val" id="color-val"></span></div>
+            <div class="swatches" id="swatches" role="radiogroup" aria-label="Colour"></div>
             <div class="color-edit" id="color-edit">
-              <label for="color-input" class="muted small">Seçili rengi değiştir</label>
+              <label for="color-input" class="muted small">Change the selected colour</label>
               <input type="color" id="color-input" value="#ff0000">
-              <input type="text" id="color-hex" maxlength="7" spellcheck="false" aria-label="Renk kodu">
+              <input type="text" id="color-hex" maxlength="7" spellcheck="false" aria-label="Colour code">
             </div>
           </div>
-          <p class="muted small" id="no-color-note" hidden>Bu efekt renklerini kendisi belirler.</p>
+          <p class="muted small" id="no-color-note" hidden>This effect picks its own colours.</p>
         </section>
 
         <section class="panel">
           <div class="panel-head">
-            <h2>Profiller</h2>
+            <h2>Profiles</h2>
           </div>
           <form class="save-row" id="save-form">
-            <input type="text" id="profile-name" placeholder="Mevcut ayarı kaydet…" maxlength="40" aria-label="Profil adı">
-            <button class="btn btn-primary" type="submit">Kaydet</button>
+            <input type="text" id="profile-name" placeholder="Save current settings…" maxlength="40" aria-label="Profile name">
+            <button class="btn btn-primary" type="submit">Save</button>
           </form>
           <ul class="profiles" id="profiles"></ul>
         </section>
@@ -116,8 +116,8 @@
 
   <div class="overlay" id="quit-overlay" hidden>
     <div class="dialog">
-      <h3>Uygulama kapatıldı</h3>
-      <p class="muted">Ayarlar klavyenin kendi belleğinde; ışıklar seçtiğiniz son efektte kalır. Bu sekmeyi kapatabilirsiniz.</p>
+      <h3>App closed</h3>
+      <p class="muted">Your settings are stored in the keyboard, so the lights stay on the last effect you chose. You can close this tab.</p>
     </div>
   </div>
 

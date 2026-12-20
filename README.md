@@ -50,13 +50,13 @@ cd rampage-mac-rgb-controller
 ./start.sh
 ```
 
-Your browser opens at `http://127.0.0.1:8765`. If another program already uses that port, pick a different one with `PORT=8770 ./start.sh`.
+Your browser opens at `http://127.0.0.1:8765`. If another program already uses that port, the app moves to the next free one and prints the address.
 
 > [!IMPORTANT]
 > macOS may ask for **Input Monitoring** permission on first launch. Open *System Settings → Privacy & Security → Input Monitoring*, enable the terminal app you use, then start the app again.
 
 > [!NOTE]
-> The interface and command output are currently in Turkish. Command names and options are in English.
+> The on-screen preview shows a Turkish Q layout. This only affects the key labels in the preview.
 
 ## Effects
 
@@ -134,7 +134,7 @@ The protocol follows the `SinowealthKeyboard16` controller in [OpenRGB](https://
 | The app asks for permission | Enable your terminal app under *Input Monitoring*, then restart the app |
 | Keyboard not found | Check the USB cable and that the USB ID is `258A:0016` |
 | Keyboard is busy | Quit any other app that controls the keyboard |
-| The wrong page opens, or port 8765 is taken | Use another port: `PORT=8770 ./start.sh` |
+| You want to use a different port | Run `PORT=8770 ./start.sh` |
 
 ## Contributing
 

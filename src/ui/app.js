@@ -2,8 +2,8 @@
 'use strict';
 
 const RANDOM = 7;
-const SPEED_LABELS = ['Çok yavaş', 'Yavaş', 'Normal', 'Hızlı', 'Çok hızlı'];
-const BRIGHT_LABELS = ['Kapalı', '%25', '%50', '%75', '%100'];
+const SPEED_LABELS = ['Very slow', 'Slow', 'Normal', 'Fast', 'Very fast'];
+const BRIGHT_LABELS = ['Off', '25%', '50%', '75%', '100%'];
 const MODE_SWATCH = {
   1: 'linear-gradient(135deg,#ff2e63,#ffb02e,#2fd27f,#2ea8ff)', 2: 'radial-gradient(#2ea8ff, #0b2a40)', 3: '#ff2e63',
   4: 'repeating-radial-gradient(circle,#2ea8ff 0 3px,#0b1a2a 3px 7px)', 5: 'radial-gradient(circle,#ffb02e 0 30%,#2a1a0b 60%)',
@@ -44,7 +44,7 @@ async function api(method, url, body) {
     if (!res.ok && data.success === undefined) data.success = false;
     return data;
   } catch (e) {
-    return { success: false, error: 'Sunucuya ulaşılamıyor. Uygulama kapalı olabilir.', offline: true };
+    return { success: false, error: "Can't reach the server. The app may be closed.", offline: true };
   }
 }
 
@@ -86,21 +86,21 @@ function renderConnection(st) {
   const banner = $('banner');
   if (st.connected) {
     pill.className = 'pill pill-ok';
-    $('status-text').textContent = 'Klavye bağlı';
+    $('status-text').textContent = 'Keyboard connected';
     banner.hidden = true;
   } else {
     const perm = st.error_code === 'permission';
     pill.className = 'pill ' + (perm ? 'pill-err' : 'pill-wait');
-    $('status-text').textContent = perm ? 'İzin gerekli' : (st.found ? 'Bağlanılamadı' : 'Klavye aranıyor…');
+    $('status-text').textContent = perm ? 'Permission needed' : (st.found ? 'Could not connect' : 'Looking for keyboard…');
     banner.hidden = false;
     banner.classList.toggle('err', perm);
-    $('banner-title').textContent = perm ? 'macOS erişim izni gerekiyor' : 'Klavyeye ulaşılamıyor';
-    $('banner-text').textContent = st.error || 'Klavyeyi USB ile takın.';
+    $('banner-title').textContent = perm ? 'macOS permission needed' : "Can't reach the keyboard";
+    $('banner-text').textContent = st.error || 'Plug in the keyboard over USB.';
   }
   const note = $('sync-note');
   if (!st.connected) note.textContent = '';
-  else if (st.readback) note.textContent = 'Klavyeyle eşzamanlı';
-  else note.textContent = 'Klavye durumu okunamıyor — son gönderilen ayar';
+  else if (st.readback) note.textContent = 'In sync with keyboard';
+  else note.textContent = "Keyboard can't be read — showing the last settings sent";
 }
 
 async function pollStatus() {
@@ -108,7 +108,7 @@ async function pollStatus() {
   const st = await api('GET', '/api/device/status');
   if (st.offline) {
     $('status-pill').className = 'pill pill-err';
-    $('status-text').textContent = 'Sunucu kapalı';
+    $('status-text').textContent = 'Server stopped';
     return;
   }
   applyStatus(st);
@@ -139,18 +139,18 @@ async function applyNow() {
 
 async function send(url, body) {
   ui.inflight++;
-  setApplyState('busy', 'Gönderiliyor…');
+  setApplyState('busy', 'Sending…');
   const res = await api('POST', url, body);
   ui.inflight--;
   ui.lastLocalChange = Date.now();
   if (res.success) {
-    if (res.verified === true) setApplyState('ok', '✓ Klavyeye uygulandı');
-    else if (res.verified === false) setApplyState('err', 'Gönderildi, doğrulanamadı');
-    else setApplyState('ok', '✓ Gönderildi');
+    if (res.verified === true) setApplyState('ok', '✓ Applied to keyboard');
+    else if (res.verified === false) setApplyState('err', 'Sent, could not be verified');
+    else setApplyState('ok', '✓ Sent');
     if (res.status) renderConnection(res.status);
   } else {
-    setApplyState('err', 'Uygulanamadı');
-    toast(res.error || 'Klavyeye gönderilemedi.', true);
+    setApplyState('err', 'Not applied');
+    toast(res.error || 'Could not send to the keyboard.', true);
     if (res.status) renderConnection(res.status);
   }
   return res;
@@ -186,9 +186,9 @@ function renderAll() {
 function renderPower() {
   const b = $('btn-power');
   b.setAttribute('aria-pressed', String(ui.powerOn));
-  $('power-label').textContent = ui.powerOn ? 'Açık' : 'Kapalı';
-  let title = ui.powerOn ? `Önizleme · ${modeInfo(ui.mode).title}` : 'Önizleme · Işıklar kapalı';
-  if (ui.perKey && ui.powerOn) title = `Önizleme · ${ui.perKeyTitle} (klavyede kayıtlı tuş renkleri)`;
+  $('power-label').textContent = ui.powerOn ? 'On' : 'Off';
+  let title = ui.powerOn ? `Preview · ${modeInfo(ui.mode).title}` : 'Preview · Lights off';
+  if (ui.perKey && ui.powerOn) title = `Preview · ${ui.perKeyTitle} (key colours stored on the keyboard)`;
   $('preview-title').textContent = title;
 }
 
@@ -207,7 +207,7 @@ function renderModes() {
       b.onclick = () => selectMode(m.id);
       box.appendChild(b);
     });
-    $('mode-count').textContent = `${box.childElementCount} efekt`;
+    $('mode-count').textContent = `${box.childElementCount} effects`;
   }
   box.querySelectorAll('.mode').forEach((b) => {
     b.setAttribute('aria-checked', String(ui.powerOn && !ui.perKey && Number(b.dataset.id) === ui.mode));
@@ -235,7 +235,7 @@ function renderSettings() {
   const m = modeInfo(ui.mode);
   const s = cur();
   $('settings-title').textContent = m.title;
-  $('settings-desc').textContent = m.description + (m.reactive ? ' — tuşlara bastıkça çalışır.' : '');
+  $('settings-desc').textContent = m.description + (m.reactive ? ' — works as you type.' : '');
 
   buildSeg('seg-brightness', ['0', '1', '2', '3', '4'], () => s.brightness, (v) => { s.brightness = v; changed(); });
   $('brightness-val').textContent = BRIGHT_LABELS[s.brightness];
@@ -261,8 +261,8 @@ function renderSwatches() {
   box.innerHTML = '';
   const rnd = document.createElement('button');
   rnd.className = 'sw sw-random';
-  rnd.textContent = 'Renkli';
-  rnd.title = 'Renkli / rastgele';
+  rnd.textContent = 'Multi';
+  rnd.title = 'Multicolour / random';
   rnd.setAttribute('role', 'radio');
   rnd.setAttribute('aria-checked', String(s.color === RANDOM));
   rnd.onclick = () => { s.color = RANDOM; changed(); };
@@ -272,9 +272,9 @@ function renderSwatches() {
     const b = document.createElement('button');
     b.className = 'sw';
     b.style.setProperty('--c', hex);
-    b.title = `Renk ${i + 1}: ${hex}`;
+    b.title = `Colour ${i + 1}: ${hex}`;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-label', `Renk ${i + 1}`);
+    b.setAttribute('aria-label', `Colour ${i + 1}`);
     b.setAttribute('aria-checked', String(s.color === i));
     b.onclick = () => { s.color = i; ui.editingPreset = i; changed(); };
     box.appendChild(b);
@@ -288,7 +288,7 @@ function renderSwatches() {
     $('color-input').value = hex;
     if (document.activeElement !== $('color-hex')) $('color-hex').value = hex.toUpperCase();
   }
-  $('color-val').textContent = editing ? `Renk ${s.color + 1}` : 'Renkli';
+  $('color-val').textContent = editing ? `Colour ${s.color + 1}` : 'Multi';
 }
 
 function changed() {
@@ -332,7 +332,7 @@ function renderProfiles() {
   const list = $('profiles');
   list.innerHTML = '';
   if (!ui.profiles.length) {
-    list.innerHTML = '<li class="muted small">Henüz profil yok.</li>';
+    list.innerHTML = '<li class="muted small">No profiles yet.</li>';
     return;
   }
   ui.profiles.forEach((p) => {
@@ -344,24 +344,24 @@ function renderProfiles() {
       <span class="meta"></span>`;
     li.querySelector('.dot').style.background = sw || 'conic-gradient(#ff2e63,#2fd27f,#2ea8ff,#ff2e63)';
     li.querySelector('.name').textContent = p.name;
-    li.querySelector('.name').title = 'Uygula';
+    li.querySelector('.name').title = 'Apply';
     li.querySelector('.meta').textContent = p.mode_title || (mid ? mid.title : p.mode);
     li.querySelector('.name').onclick = () => applyProfile(p);
 
     const apply = document.createElement('button');
     apply.className = 'btn btn-ghost';
-    apply.textContent = 'Uygula';
+    apply.textContent = 'Apply';
     apply.onclick = () => applyProfile(p);
     li.appendChild(apply);
 
     if (!p.is_default) {
       const del = document.createElement('button');
       del.className = 'icon-btn';
-      del.title = 'Sil';
-      del.setAttribute('aria-label', `${p.name} profilini sil`);
+      del.title = 'Delete';
+      del.setAttribute('aria-label', `Delete profile ${p.name}`);
       del.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
       del.onclick = async () => {
-        if (!confirm(`“${p.name}” silinsin mi?`)) return;
+        if (!confirm(`Delete “${p.name}”?`)) return;
         const res = await api('DELETE', `/api/profiles?id=${encodeURIComponent(p.id)}`);
         if (res.success) { ui.profiles = await api("GET", "/api/profiles"); renderProfiles(); }
       };
@@ -375,7 +375,7 @@ async function applyProfile(p) {
   clearTimeout(applyTimer);
   const res = await send('/api/profiles/apply', { id: p.id });
   if (res.success) {
-    toast(`Profil uygulandı: ${p.name}`);
+    toast(`Profile applied: ${p.name}`);
     const st = await api('GET', '/api/device/status');
     if (!st.offline) {
       // Without readback the server can only echo what was sent; trust it here.
@@ -402,9 +402,9 @@ async function saveProfile(e) {
     ui.profiles = await api("GET", "/api/profiles");
     $('profile-name').value = '';
     renderProfiles();
-    toast(`“${name}” kaydedildi`);
+    toast(`Saved “${name}”`);
   } else {
-    toast(res.error || 'Kaydedilemedi', true);
+    toast(res.error || 'Could not save', true);
   }
 }
 
@@ -573,7 +573,7 @@ function setupEvents() {
   };
 
   $('btn-quit').onclick = async () => {
-    if (!confirm('Uygulama kapatılsın mı? Klavye son ayarında kalır.')) return;
+    if (!confirm('Quit the app? The keyboard keeps its current lighting.')) return;
     const res = await api('POST', '/api/server/shutdown');
     if (res.success) $('quit-overlay').hidden = false;
   };
@@ -583,8 +583,8 @@ function setupEvents() {
     const res = await api('POST', '/api/device/reconnect');
     $('btn-retry').disabled = false;
     if (res.status) applyStatus(res.status, { force: true });
-    if (res.success) toast('Klavyeye bağlanıldı');
-    else toast(res.error || 'Bağlanılamadı', true);
+    if (res.success) toast('Keyboard connected');
+    else toast(res.error || 'Could not connect', true);
   };
 
   $('color-input').addEventListener('input', (e) => {
@@ -596,7 +596,7 @@ function setupEvents() {
     let v = e.target.value.trim();
     if (!v.startsWith('#')) v = '#' + v;
     if (/^#[0-9a-fA-F]{6}$/.test(v)) setPresetColor(v, true);
-    else { toast('Renk kodu #RRGGBB biçiminde olmalı', true); renderSwatches(); }
+    else { toast('Colour code must look like #RRGGBB', true); renderSwatches(); }
   });
 
   $('save-form').addEventListener('submit', saveProfile);
@@ -625,7 +625,7 @@ async function init() {
     api('GET', '/api/profiles'),
   ]);
   if (!Array.isArray(modes.modes) || !Array.isArray(layout.rows) || status.offline) {
-    $('status-text').textContent = 'Sunucuya bağlanılıyor…';
+    $('status-text').textContent = 'Connecting to the server…';
     $('status-pill').className = 'pill pill-wait';
     setTimeout(init, 1500);
     return;

@@ -146,7 +146,7 @@ KEYBOARD_LAYOUT = [
 # Preset Key Groups for Quick Selection
 KEY_GROUPS = {
     "all": {
-        "title": "Tüm Tuşlar (All Keys)",
+        "title": "All Keys",
         "keys": [
             k["code"] for row in KEYBOARD_LAYOUT for k in row if not k["code"].startswith("_")
         ]
@@ -156,19 +156,19 @@ KEY_GROUPS = {
         "keys": ["KeyW", "KeyA", "KeyS", "KeyD"]
     },
     "arrows": {
-        "title": "Yön Tuşları (Arrow Keys)",
+        "title": "Arrow Keys",
         "keys": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
     },
     "numbers": {
-        "title": "Sayı Tuşları (1 - 0)",
+        "title": "Number Keys (1 - 0)",
         "keys": ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0"]
     },
     "function": {
-        "title": "F Tuşları & ESC (F1 - F12)",
+        "title": "Function Keys & ESC (F1 - F12)",
         "keys": ["Escape", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"]
     },
     "letters": {
-        "title": "Harfler (A - Z + Türkçe Karakterler)",
+        "title": "Letters (A - Z + Turkish characters)",
         "keys": [
             "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP",
             "BracketLeft", "BracketRight", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH",
@@ -177,7 +177,7 @@ KEY_GROUPS = {
         ]
     },
     "turkish": {
-        "title": "Türkçe Özel Karakterler (Ğ, Ü, Ş, İ, Ö, Ç)",
+        "title": "Turkish Characters (Ğ, Ü, Ş, İ, Ö, Ç)",
         "keys": ["BracketLeft", "BracketRight", "Semicolon", "Quote", "Comma", "Period", "IntlBackslash"]
     },
     "numpad": {
@@ -191,14 +191,14 @@ KEY_GROUPS = {
         ]
     },
     "fps_gaming": {
-        "title": "FPS Oyun Tuşları",
+        "title": "FPS Gaming Keys",
         "keys": [
             "KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ControlLeft", "Space",
             "Digit1", "Digit2", "Digit3", "Digit4", "KeyR", "KeyF", "KeyG", "KeyE", "KeyQ", "Tab", "Escape"
         ]
     },
     "moba_gaming": {
-        "title": "MOBA / LOL Tuşları",
+        "title": "MOBA / LoL Keys",
         "keys": [
             "KeyQ", "KeyW", "KeyE", "KeyR", "KeyD", "KeyF", "KeyB",
             "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Escape", "Space", "Tab"
